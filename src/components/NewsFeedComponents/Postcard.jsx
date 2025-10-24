@@ -1,10 +1,53 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import axios from "axios";
 import CommentSection from "./CommentSection";
 
 const PostCard = ({ post, userRole, onDelete, onEditStart }) => { 
     const [liked, setLiked] = useState(false);
+    const [likeCount, setLikeCount] = useState(0);
     const [imageError, setImageError] = useState(false);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+    useEffect(() => {
+        fetchLikeStatus();
+        fetchLikeCount();
+    }, [post.id]);
+
+    const fetchLikeStatus = async () => {
+        try {
+            const res = await axios.get(`http://localhost:8080/api/posts/${post.id}/liked`, {
+                withCredentials: true,
+            });
+            setLiked(res.data);
+        } catch (err) {
+            console.error("Error checking like status:", err);
+        }
+    };
+
+    const fetchLikeCount = async () => {
+        try {
+            const res = await axios.get(`http://localhost:8080/api/posts/${post.id}/likes`, {
+                withCredentials: true,
+            });
+            setLikeCount(res.data);
+        } catch (err) {
+            console.error("Error fetching like count:", err);
+        }
+    };
+
+    const handleLike = async () => {
+        try {
+            await axios.post(`http://localhost:8080/api/posts/${post.id}/like`, {}, {
+                withCredentials: true,
+            });
+            
+            // Update local state optimistically
+            setLiked(!liked);
+            setLikeCount(liked ? likeCount - 1 : likeCount + 1);
+        } catch (err) {
+            console.error("Error toggling like:", err);
+        }
+    };
 
     const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
     const handleAction = (actionFunction, payload) => {
@@ -104,14 +147,14 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
                 <div className="post-footer">
                     <button
                         className={`heart-btn ${liked ? "liked" : ""}`}
-                        onClick={() => setLiked(!liked)}
+                        onClick={handleLike}
                     >
-                        ❤️
+                        {liked ? "❤️" : "🤍"} {likeCount}
                     </button>
-                    <span>{liked ? "You and others liked this" : "Like"}</span>
+                    <span>{liked ? "You liked this" : "Like"}</span>
                 </div>
             </div>
-            <CommentSection postId={post.id} />
+            <CommentSection postId={post.id} userRole={userRole} />
         </div>
     );
 };
