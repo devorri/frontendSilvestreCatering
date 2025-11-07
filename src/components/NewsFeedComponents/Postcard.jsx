@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import axios from "axios";
 import CommentSection from "./CommentSection";
 
@@ -7,11 +7,26 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
     const [likeCount, setLikeCount] = useState(0);
     const [imageError, setImageError] = useState(false);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const menuRef = useRef(null);
 
     useEffect(() => {
         fetchLikeStatus();
         fetchLikeCount();
     }, [post.id]);
+
+    // Close menu when clicking outside
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (menuRef.current && !menuRef.current.contains(event.target)) {
+                setIsMenuOpen(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+        };
+    }, []);
 
     const fetchLikeStatus = async () => {
         try {
@@ -41,7 +56,6 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
                 withCredentials: true,
             });
             
-            // Update local state optimistically
             setLiked(!liked);
             setLikeCount(liked ? likeCount - 1 : likeCount + 1);
         } catch (err) {
@@ -49,10 +63,24 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
         }
     };
 
-    const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
-    const handleAction = (actionFunction, payload) => {
+    const toggleMenu = (e) => {
+        e.stopPropagation(); // Prevent event bubbling
+        console.log("Toggle menu clicked, current state:", isMenuOpen);
+        setIsMenuOpen(!isMenuOpen);
+    };
+
+    const handleEdit = (e) => {
+        e.stopPropagation();
+        console.log("Edit clicked for post:", post.id);
         setIsMenuOpen(false);
-        actionFunction(typeof payload === 'object' ? payload : payload.id); 
+        onEditStart(post);
+    };
+
+    const handleDelete = (e) => {
+        e.stopPropagation();
+        console.log("Delete clicked for post:", post.id);
+        setIsMenuOpen(false);
+        onDelete(post.id);
     };
 
     const getImageUrl = () => {
@@ -62,9 +90,16 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
     };
 
     const getDisplayName = () => {
+        if (post.authorName) {
+            return post.authorName;
+        }
         if (post.author) {
-            if (post.author.name) return post.author.name;
-            if (post.author.email) return post.author.email.split('@')[0];
+            if (post.author.firstname && post.author.lastname) {
+                return `${post.author.firstname} ${post.author.lastname}`;
+            }
+            if (post.author.email) {
+                return post.author.email.split('@')[0];
+            }
         }
         return 'Unknown User';
     };
@@ -98,21 +133,72 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
                 </div>
 
                 {userRole === "ADMIN" && (
-                    <div className="admin-actions-menu">
-                        <button onClick={toggleMenu} className="kebab-btn">•••</button>
+                    <div className="admin-actions-menu" style={{ position: 'relative' }} ref={menuRef}>
+                        <button 
+                            onClick={toggleMenu} 
+                            className="kebab-btn"
+                            style={{
+                                background: 'none',
+                                border: 'none',
+                                fontSize: '18px',
+                                cursor: 'pointer',
+                                padding: '5px 10px',
+                                borderRadius: '4px'
+                            }}
+                        >
+                            •••
+                        </button>
                         {isMenuOpen && (
-                            <div className="dropdown-menu">
+                            <div style={{
+                                position: 'absolute',
+                                top: '35px',
+                                right: '0',
+                                background: 'white',
+                                border: '1px solid #ccc',
+                                borderRadius: '8px',
+                                boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                                zIndex: 1000,
+                                minWidth: '140px',
+                                padding: '8px 0'
+                            }}>
                                 <button 
-                                    onClick={() => handleAction(onEditStart, post)} 
-                                    className="menu-item"
+                                    onClick={handleEdit} 
+                                    style={{
+                                        width: '100%',
+                                        padding: '10px 16px',
+                                        border: 'none',
+                                        background: 'none',
+                                        textAlign: 'left',
+                                        cursor: 'pointer',
+                                        fontSize: '14px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '8px'
+                                    }}
+                                    onMouseEnter={(e) => e.target.style.background = '#f5f5f5'}
+                                    onMouseLeave={(e) => e.target.style.background = 'none'}
                                 >
-                                    Edit 📝
+                                    <span>📝</span> Edit
                                 </button>
                                 <button 
-                                    onClick={() => handleAction(onDelete, post.id)} 
-                                    className="menu-item delete"
+                                    onClick={handleDelete} 
+                                    style={{
+                                        width: '100%',
+                                        padding: '10px 16px',
+                                        border: 'none',
+                                        background: 'none',
+                                        textAlign: 'left',
+                                        cursor: 'pointer',
+                                        fontSize: '14px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        color: '#ff4444'
+                                    }}
+                                    onMouseEnter={(e) => e.target.style.background = '#ffeaea'}
+                                    onMouseLeave={(e) => e.target.style.background = 'none'}
                                 >
-                                    Delete 🗑️
+                                    <span>🗑️</span> Delete
                                 </button>
                             </div>
                         )}
@@ -120,12 +206,11 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
                 )}
             </div>
 
-            {/* 🆕 Title moved above image */}
+            {/* Rest of your code remains exactly the same */}
             <div className="post-title-top">
                 <h4>{post.title}</h4>
             </div>
 
-            {/* Image Section */}
             {imageUrl && !imageError ? (
                 <div className="post-image-container">
                     <img 
@@ -141,7 +226,6 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
                 </div>
             )}
             
-            {/* Content Section */}
             <div className="post-content">
                 <p>{post.content}</p>
                 <div className="post-footer">
@@ -154,6 +238,7 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
                     <span>{liked ? "You liked this" : "Like"}</span>
                 </div>
             </div>
+            
             <CommentSection postId={post.id} userRole={userRole} />
         </div>
     );
