@@ -3,6 +3,7 @@ import { queryClient } from "./AxiosTanstack";
 
 const api = axios.create({
   baseURL: "http://localhost:8080/api",
+  withCredentials: true, // ✅ ADD THIS LINE - crucial for Spring Security
 });
 
 let isRedirecting = false;

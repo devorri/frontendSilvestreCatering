@@ -72,7 +72,7 @@ const CommentSection = ({ postId, userRole }) => {
                 `http://localhost:8080/api/comments/${commentId}/replies`,
                 { 
                     text: text,
-                    username: localStorage.getItem('username')
+                    username: localStorage.getItem('username')  // Added username
                 },
                 { withCredentials: true }
             );

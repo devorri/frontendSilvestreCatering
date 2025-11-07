@@ -1,149 +1,115 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   FaPlus,
   FaUserCheck,
-  FaSave,
-  FaClock,
   FaSpinner,
   FaEllipsisV,
+  FaCalendarAlt,
+  FaUsers,
+  FaExclamationTriangle,
 } from "react-icons/fa";
+import api from "../../api"; // Import your API instance
 
 export default function TaskAssignment() {
   const [selectedStaff, setSelectedStaff] = useState(null);
-  const [taskForm, setTaskForm] = useState({
-    title: "",
-    description: "",
-    eventType: "",
-    dueDate: "",
-    priority: "low",
-  });
+  const [bookings, setBookings] = useState([]);
+  const [staffMembers, setStaffMembers] = useState([]);
+  const [selectedBooking, setSelectedBooking] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [assignmentNotes, setAssignmentNotes] = useState("");
 
-  const staffMembers = [
-    {
-      id: 1,
-      name: "Laurence Silvestre Benito",
-      role: "Head/Owner",
-      avatar: "LB",
-      category: "Management",
-    },
-    {
-      id: 2,
-      name: "Hurry Silvestre",
-      role: "Operation Manager",
-      avatar: "HS",
-      category: "Management",
-    },
-    {
-      id: 3,
-      name: "John Patrick Garcia",
-      role: "Head Styling",
-      avatar: "JG",
-      category: "Styling",
-    },
-    {
-      id: 4,
-      name: "Carmie Maniego",
-      role: "Head Styling",
-      avatar: "CM",
-      category: "Styling",
-    },
-    {
-      id: 5,
-      name: "Rhod Sumali",
-      role: "Head Styling",
-      avatar: "RS",
-      category: "Styling",
-    },
-    {
-      id: 6,
-      name: "Nelson Mamangun",
-      role: "Head Waiter",
-      avatar: "NM",
-      category: "Service",
-    },
-    {
-      id: 7,
-      name: "Patrick Garcia",
-      role: "Head Waiter",
-      avatar: "PG",
-      category: "Service",
-    },
-    {
-      id: 8,
-      name: "Lui Tomas",
-      role: "Staff (Waiter/Styling)",
-      avatar: "LT",
-      category: "Service",
-    },
-    {
-      id: 9,
-      name: "Paulo Lopez",
-      role: "Truck Driver",
-      avatar: "PL",
-      category: "Logistics",
-    },
-    {
-      id: 10,
-      name: "Charlone Tolentino Mendoza",
-      role: "Head/Owner",
-      avatar: "CT",
-      category: "Photo Connection",
-    },
-    {
-      id: 11,
-      name: "Ryan Sta. Maria",
-      role: "Videographer & Photographer",
-      avatar: "RS",
-      category: "Photo Connection",
-    },
-    {
-      id: 12,
-      name: "Jonathan Hernandez",
-      role: "Head/Owner",
-      avatar: "JH",
-      category: "Lights and Sounds",
-    },
-    {
-      id: 13,
-      name: "Justine Balagtas",
-      role: "Hair and Make Up",
-      avatar: "JB",
-      category: "Hair and Make Up",
-    },
-  ];
+  // Fetch bookings and staff on component mount
+  useEffect(() => {
+    fetchBookings();
+    fetchStaff();
+  }, []);
+
+  const fetchBookings = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      
+      // Use the API instance - note the URL is relative to baseURL
+      const response = await api.get('/booking?includeStaff=true&size=50');
+      
+      console.log('Bookings data:', response.data);
+      setBookings(response.data.content || []);
+    } catch (error) {
+      console.error('Error fetching bookings:', error);
+      setError(`Failed to load bookings: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const fetchStaff = async () => {
+    try {
+      setError(null);
+      
+      // Use the API instance
+      const response = await api.get('/staff');
+      
+      console.log('Staff data:', response.data);
+      setStaffMembers(response.data);
+    } catch (error) {
+      console.error('Error fetching staff:', error);
+      setError(`Failed to load staff: ${error.message}`);
+    }
+  };
 
   const handleStaffSelect = (member) => {
     setSelectedStaff(member);
   };
 
-  const handleTaskChange = (e) => {
-    setTaskForm({ ...taskForm, [e.target.name]: e.target.value });
+  const handleBookingSelect = (booking) => {
+    setSelectedBooking(booking);
   };
 
-  const handleSaveTask = () => {
-    if (!taskForm.title) {
-      alert("Please enter a task title");
+  const handleAssignStaff = async () => {
+    if (!selectedStaff || !selectedBooking) {
+      alert("Please select both a booking and a staff member");
       return;
     }
-    alert(`Task "${taskForm.title}" has been created!`);
-    setTaskForm({
-      title: "",
-      description: "",
-      eventType: "",
-      dueDate: "",
-      priority: "low",
-    });
+
+    try {
+      setLoading(true);
+      setError(null);
+      
+      const response = await api.post(
+        `/booking/${selectedBooking.id}/assign-staff`,
+        {
+          staffIds: [selectedStaff.staffId],
+          notes: assignmentNotes || `Assigned to ${selectedStaff.role}`
+        }
+      );
+
+      if (response.status === 200) {
+        const updatedBooking = response.data;
+        alert(`Successfully assigned ${selectedStaff.name} to ${selectedBooking.eventDescription}`);
+        
+        // Refresh bookings to show updated assignments
+        fetchBookings();
+        
+        // Reset selections
+        setSelectedStaff(null);
+        setSelectedBooking(null);
+        setAssignmentNotes("");
+      }
+    } catch (error) {
+      console.error('Error assigning staff:', error);
+      setError(`Failed to assign staff: ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleCancelTask = () => {
-    setTaskForm({
-      title: "",
-      description: "",
-      eventType: "",
-      dueDate: "",
-      priority: "low",
-    });
-  };
+  // Group staff by category
+  const staffByCategory = staffMembers.reduce((acc, member) => {
+    if (!acc[member.category]) acc[member.category] = [];
+    acc[member.category].push(member);
+    return acc;
+  }, {});
 
   return (
     <div className="max-w-[1400px] mx-auto p-5 bg-gradient-to-br from-gray-100 to-blue-100 min-h-screen">
@@ -155,7 +121,7 @@ export default function TaskAssignment() {
           </div>
           <div>
             <h1 className="text-xl font-semibold text-gray-800">
-              Task Assignment
+              Staff Assignment
             </h1>
             <p className="text-sm text-gray-500">
               Silvestre's Events and Exquisite Style
@@ -173,81 +139,137 @@ export default function TaskAssignment() {
         </div>
       </header>
 
+      {/* Error Display */}
+      {error && (
+        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center gap-3">
+          <FaExclamationTriangle className="text-red-500" />
+          <div>
+            <div className="font-medium text-red-800">Connection Error</div>
+            <div className="text-sm text-red-600">{error}</div>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
       <div className="grid lg:grid-cols-[1fr_400px] gap-6">
-        {/* Tasks Section */}
+        {/* Bookings Section */}
         <div className="bg-white p-6 rounded-xl shadow-md">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-lg font-semibold text-gray-800">Event Tasks</h2>
-            <button className="flex items-center gap-2 bg-gradient-to-br from-yellow-700 to-yellow-300 text-white px-4 py-2 rounded-md hover:shadow-md">
-              <FaPlus /> New Task
+            <h2 className="text-lg font-semibold text-gray-800">Event Bookings</h2>
+            <button 
+              className="flex items-center gap-2 bg-gradient-to-br from-yellow-700 to-yellow-300 text-white px-4 py-2 rounded-md hover:shadow-md"
+              onClick={fetchBookings}
+            >
+              <FaSpinner className={loading ? "animate-spin" : ""} /> Refresh
             </button>
           </div>
 
           <div className="grid gap-5">
-            {/* Example Task Card */}
-            <div className="border p-4 rounded-lg shadow hover:shadow-lg transition">
-              <div className="flex justify-between mb-3">
-                <div className="text-xs font-semibold px-3 py-1 rounded-full bg-red-100 text-red-600">
-                  HIGH PRIORITY
-                </div>
-                <div className="cursor-pointer text-gray-400">
-                  <FaEllipsisV />
-                </div>
+            {loading ? (
+              <div className="flex justify-center items-center py-8">
+                <FaSpinner className="animate-spin text-2xl text-yellow-600" />
               </div>
-              <h3 className="text-lg font-semibold mb-2 text-gray-800">
-                Johnson Wedding - Venue Setup
-              </h3>
-              <p className="text-sm text-gray-500 mb-3">
-                Setup tables, chairs, and decorations for wedding reception
-              </p>
-              <div className="grid grid-cols-2 gap-3 mb-3 text-sm">
-                <div>
-                  <div className="text-gray-400">Assigned To</div>
-                  <div className="font-medium text-gray-800">
-                    Nelson Mamangun
+            ) : bookings.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">
+                <FaCalendarAlt className="text-4xl text-gray-300 mx-auto mb-3" />
+                <div>No bookings found</div>
+                <div className="text-sm mt-2">Create some bookings in your system first</div>
+              </div>
+            ) : (
+              bookings.map((booking) => (
+                <div 
+                  key={booking.id}
+                  onClick={() => handleBookingSelect(booking)}
+                  className={`border p-4 rounded-lg shadow hover:shadow-lg transition cursor-pointer ${
+                    selectedBooking?.id === booking.id ? 'ring-2 ring-yellow-500' : ''
+                  }`}
+                >
+                  <div className="flex justify-between mb-3">
+                    <div className={`text-xs font-semibold px-3 py-1 rounded-full ${
+                      booking.bookingStatus === 'CONFIRMED' ? 'bg-green-100 text-green-600' :
+                      booking.bookingStatus === 'PENDING' ? 'bg-yellow-100 text-yellow-600' :
+                      'bg-gray-100 text-gray-600'
+                    }`}>
+                      {booking.bookingStatus}
+                    </div>
+                    <div className="cursor-pointer text-gray-400">
+                      <FaEllipsisV />
+                    </div>
                   </div>
-                  <span className="inline-block mt-1 px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-600">
-                    Service
-                  </span>
-                </div>
-                <div>
-                  <div className="text-gray-400">Due Date</div>
-                  <div className="font-medium text-gray-800">Dec 15, 2024</div>
-                </div>
-                <div>
-                  <div className="text-gray-400">Event Type</div>
-                  <div className="font-medium text-gray-800">Wedding</div>
-                </div>
-                <div>
-                  <div className="text-gray-400">Location</div>
-                  <div className="font-medium text-gray-800">Garden Venue</div>
-                </div>
-              </div>
+                  
+                  <h3 className="text-lg font-semibold mb-2 text-gray-800">
+                    {booking.eventDescription}
+                  </h3>
+                  
+                  <div className="flex items-center gap-4 mb-3 text-sm text-gray-600">
+                    <div className="flex items-center gap-1">
+                      <FaCalendarAlt />
+                      {new Date(booking.requestedDate).toLocaleDateString()}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <FaUsers />
+                      {booking.assignedStaff?.length || 0} assigned
+                    </div>
+                  </div>
 
-              {/* Progress */}
-              <div className="mb-3">
-                <div className="flex justify-between text-sm text-gray-500 mb-1">
-                  <span>Progress</span>
-                  <span className="font-semibold text-gray-800">65%</span>
-                </div>
-                <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
-                  <div className="h-full w-[65%] bg-blue-500"></div>
-                </div>
-              </div>
+                  <p className="text-sm text-gray-500 mb-3">
+                    Client: {booking.fullName} • {booking.userEmail}
+                  </p>
 
-              {/* Footer */}
-              <div className="flex justify-between items-center text-sm">
-                <div className="flex items-center gap-1 px-3 py-1 rounded-full bg-blue-100 text-blue-600">
-                  <FaSpinner className="animate-spin" /> IN PROGRESS
+                  {/* Payment Progress */}
+                  <div className="mb-3">
+                    <div className="flex justify-between text-sm text-gray-500 mb-1">
+                      <span>Payment Progress</span>
+                      <span className="font-semibold text-gray-800">
+                        {booking.amountPaid && booking.totalAmount ? 
+                         Math.round((booking.amountPaid / booking.totalAmount) * 100) : 0}%
+                      </span>
+                    </div>
+                    <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-green-500 transition-all" 
+                        style={{ 
+                          width: `${booking.amountPaid && booking.totalAmount ? 
+                                 Math.round((booking.amountPaid / booking.totalAmount) * 100) : 0}%` 
+                        }}
+                      ></div>
+                    </div>
+                  </div>
+
+                  {/* Assigned Staff */}
+                  {booking.assignedStaff && booking.assignedStaff.length > 0 && (
+                    <div className="mt-3">
+                      <div className="text-xs text-gray-400 mb-2">Assigned Staff:</div>
+                      <div className="flex flex-wrap gap-2">
+                        {booking.assignedStaff.map((staff) => (
+                          <span 
+                            key={staff.staffId}
+                            className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded-full"
+                          >
+                            <div className="w-2 h-2 rounded-full bg-blue-500"></div>
+                            {staff.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Footer */}
+                  <div className="flex justify-between items-center text-sm mt-3">
+                    <div className="text-gray-400">
+                      #{booking.id.toString().padStart(3, '0')}
+                    </div>
+                    <div className="text-lg font-semibold text-gray-800">
+                      ₱{booking.totalAmount?.toLocaleString()}
+                    </div>
+                  </div>
                 </div>
-                <div className="text-gray-400">#001</div>
-              </div>
-            </div>
+              ))
+            )}
           </div>
         </div>
 
-        {/* Staff & Assignment */}
+        {/* Staff & Assignment Section */}
         <div className="space-y-6">
           {/* Staff Section */}
           <div className="bg-white p-6 rounded-xl shadow-md">
@@ -256,112 +278,111 @@ export default function TaskAssignment() {
                 Team Members
               </h2>
               <button
-                className="flex items-center gap-2 border border-yellow-700 text-yellow-700 px-4 py-2 rounded-md hover:bg-yellow-100"
-                onClick={() =>
-                  selectedStaff
-                    ? alert(`Task assigned to ${selectedStaff.name}`)
-                    : alert("Select a staff member first")
-                }
+                className="flex items-center gap-2 border border-yellow-700 text-yellow-700 px-4 py-2 rounded-md hover:bg-yellow-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                onClick={handleAssignStaff}
+                disabled={!selectedStaff || !selectedBooking || loading}
               >
                 <FaUserCheck />{" "}
-                {selectedStaff
-                  ? `Assign to ${selectedStaff.name.split(" ")[0]}`
-                  : "Assign"}
+                {selectedStaff && selectedBooking
+                  ? `Assign to Booking`
+                  : "Assign Staff"}
               </button>
             </div>
 
             <div className="max-h-[500px] overflow-y-auto space-y-4">
-              {staffMembers.map((member) => (
-                <div
-                  key={member.id}
-                  onClick={() => handleStaffSelect(member)}
-                  className={`flex items-center gap-3 p-2 rounded-md cursor-pointer transition ${
-                    selectedStaff?.id === member.id
-                      ? "bg-blue-100 border border-blue-500"
-                      : "hover:bg-gray-100"
-                  }`}
-                >
-                  <div className="w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-br from-yellow-700 to-yellow-300 text-white font-semibold">
-                    {member.avatar}
-                  </div>
-                  <div>
-                    <div className="text-sm font-medium text-gray-800">
-                      {member.name}
-                    </div>
-                    <div className="text-xs text-gray-500">{member.role}</div>
+              {Object.entries(staffByCategory).map(([category, members]) => (
+                <div key={category} className="mb-4">
+                  <h3 className="font-semibold text-gray-700 mb-2 text-sm border-b pb-1">
+                    {category}
+                  </h3>
+                  <div className="space-y-2">
+                    {members.map((member) => (
+                      <div
+                        key={member.staffId}
+                        onClick={() => handleStaffSelect(member)}
+                        className={`flex items-center gap-3 p-2 rounded-md cursor-pointer transition ${
+                          selectedStaff?.staffId === member.staffId
+                            ? "bg-blue-100 border border-blue-500"
+                            : "hover:bg-gray-100"
+                        }`}
+                      >
+                        <div className="w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-br from-yellow-700 to-yellow-300 text-white font-semibold">
+                          {member.avatarInitials || member.name.split(' ').map(n => n[0]).join('')}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-medium text-gray-800 truncate">
+                            {member.name}
+                          </div>
+                          <div className="text-xs text-gray-500 truncate">
+                            {member.role}
+                          </div>
+                        </div>
+                        {member.contactInfo && (
+                          <div className="text-xs text-gray-400 hidden sm:block">
+                            {member.contactInfo}
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Assignment Form */}
-          <div className="bg-white p-6 rounded-xl shadow-md space-y-4">
-            <h3 className="text-lg font-semibold text-gray-800">
-              Assign New Task
-            </h3>
-            <input
-              type="text"
-              placeholder="Task Title"
-              name="title"
-              value={taskForm.title}
-              onChange={handleTaskChange}
-              className="w-full p-2 border rounded-md"
-            />
-            <textarea
-              rows="3"
-              placeholder="Description"
-              name="description"
-              value={taskForm.description}
-              onChange={handleTaskChange}
-              className="w-full p-2 border rounded-md"
-            />
-            <select
-              name="eventType"
-              value={taskForm.eventType}
-              onChange={handleTaskChange}
-              className="w-full p-2 border rounded-md"
-            >
-              <option value="">Select Event Type</option>
-              <option value="Wedding">Wedding</option>
-              <option value="Corporate">Corporate</option>
-              <option value="Birthday">Birthday</option>
-              <option value="Concert">Concert</option>
-              <option value="Other">Other</option>
-            </select>
-            <input
-              type="date"
-              name="dueDate"
-              value={taskForm.dueDate}
-              onChange={handleTaskChange}
-              className="w-full p-2 border rounded-md"
-            />
-            <select
-              name="priority"
-              value={taskForm.priority}
-              onChange={handleTaskChange}
-              className="w-full p-2 border rounded-md"
-            >
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-            </select>
+          {/* Assignment Details Section */}
+          {selectedBooking && (
+            <div className="bg-white p-6 rounded-xl shadow-md space-y-4">
+              <h3 className="text-lg font-semibold text-gray-800">
+                Assignment Details
+              </h3>
+              
+              <div className="p-3 bg-blue-50 rounded-md border border-blue-200">
+                <div className="text-sm font-medium text-blue-800">
+                  Selected Booking
+                </div>
+                <div className="text-xs text-blue-600">
+                  {selectedBooking.eventDescription}
+                </div>
+                <div className="text-xs text-blue-500 mt-1">
+                  Client: {selectedBooking.fullName}
+                </div>
+              </div>
 
-            <div className="flex gap-2">
+              {selectedStaff && (
+                <div className="p-3 bg-green-50 rounded-md border border-green-200">
+                  <div className="text-sm font-medium text-green-800">
+                    Selected Staff
+                  </div>
+                  <div className="text-xs text-green-600">
+                    {selectedStaff.name} - {selectedStaff.role}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Assignment Notes (Optional)
+                </label>
+                <textarea
+                  rows="3"
+                  placeholder="Add any specific instructions or notes..."
+                  value={assignmentNotes}
+                  onChange={(e) => setAssignmentNotes(e.target.value)}
+                  className="w-full p-2 border rounded-md"
+                />
+              </div>
+
               <button
-                onClick={handleSaveTask}
-                className="flex-1 flex items-center justify-center gap-2 bg-yellow-700 text-white px-4 py-2 rounded-md hover:shadow-md"
+                onClick={handleAssignStaff}
+                disabled={!selectedStaff || !selectedBooking || loading}
+                className="w-full flex items-center justify-center gap-2 bg-yellow-700 text-white px-4 py-2 rounded-md hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <FaSave /> Save Task
-              </button>
-              <button
-                onClick={handleCancelTask}
-                className="flex-1 flex items-center justify-center gap-2 border border-gray-400 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-100"
-              >
-                Cancel
+                {loading ? <FaSpinner className="animate-spin" /> : <FaUserCheck />} 
+                {loading ? 'Assigning...' : `Assign ${selectedStaff?.name.split(' ')[0] || 'Staff'} to Booking`}
               </button>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

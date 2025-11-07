@@ -102,7 +102,7 @@ const PackagesSection = () => (
             </a>
           </div>
 
-          <div class="package-card">
+          <div className="package-card">
             <center>
               <img src={diamond} alt="Diamond Package" class="package-img" />
             </center>

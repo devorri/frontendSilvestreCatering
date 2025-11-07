@@ -36,6 +36,7 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
             setLiked(res.data);
         } catch (err) {
             console.error("Error checking like status:", err);
+            setLiked(false); // Default to not liked on error
         }
     };
 
@@ -47,17 +48,27 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
             setLikeCount(res.data);
         } catch (err) {
             console.error("Error fetching like count:", err);
+            setLikeCount(0); // Default to 0 on error
         }
     };
 
     const handleLike = async () => {
         try {
-            await axios.post(`http://localhost:8080/api/posts/${post.id}/like`, {}, {
-                withCredentials: true,
-            });
-            
-            setLiked(!liked);
-            setLikeCount(liked ? likeCount - 1 : likeCount + 1);
+            if (liked) {
+                // Unlike the post - use DELETE method
+                await axios.delete(`http://localhost:8080/api/posts/${post.id}/like`, {
+                    withCredentials: true,
+                });
+                setLiked(false);
+                setLikeCount(likeCount - 1);
+            } else {
+                // Like the post - use POST method  
+                await axios.post(`http://localhost:8080/api/posts/${post.id}/like`, {}, {
+                    withCredentials: true,
+                });
+                setLiked(true);
+                setLikeCount(likeCount + 1);
+            }
         } catch (err) {
             console.error("Error toggling like:", err);
         }
@@ -206,11 +217,12 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
                 )}
             </div>
 
-            {/* Rest of your code remains exactly the same */}
+            {/* Post Title */}
             <div className="post-title-top">
                 <h4>{post.title}</h4>
             </div>
 
+            {/* Post Image */}
             {imageUrl && !imageError ? (
                 <div className="post-image-container">
                     <img 
@@ -226,6 +238,7 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
                 </div>
             )}
             
+            {/* Post Content */}
             <div className="post-content">
                 <p>{post.content}</p>
                 <div className="post-footer">
@@ -239,6 +252,7 @@ const PostCard = ({ post, userRole, onDelete, onEditStart }) => {
                 </div>
             </div>
             
+            {/* Comments Section */}
             <CommentSection postId={post.id} userRole={userRole} />
         </div>
     );

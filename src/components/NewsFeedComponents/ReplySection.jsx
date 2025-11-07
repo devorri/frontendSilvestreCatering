@@ -13,7 +13,10 @@ const ReplySection = ({ commentId, onReplyAdded }) => {
     try {
       await axios.post(
         `http://localhost:8080/api/comments/${commentId}/replies`,
-        { text: newReply },
+        { 
+          text: newReply,
+          username: localStorage.getItem('username')  // Added username
+        },
         { withCredentials: true }
       );
 
